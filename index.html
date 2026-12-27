@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Delhi Bhaukal 3D: Paap & Punya</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { overflow: hidden; background: #060812; color: white; user-select: none; touch-action: none; }
+        
+        /* HUD & MINI-MAP */
+        #hud { position: absolute; top: 12px; left: 12px; pointer-events: none; display: flex; flex-direction: column; gap: 6px; z-index: 5; }
+        .stat-box { background: rgba(10, 15, 30, 0.85); border-left: 4px solid #ff9900; padding: 5px 12px; border-radius: 6px; backdrop-filter: blur(5px); min-width: 145px; }
+        .stat-label { font-size: 9px; text-transform: uppercase; letter-spacing: 1.2px; color: #aaa; }
+        .stat-value { font-size: 17px; font-weight: 800; color: #fff; }
+        #cash-val { color: #00ff88; }
+        #punya-val { color: #ffd700; }
+        #paap-val { color: #ff3355; }
+
+        /* Health Bar */
+        #health-bar-bg { width: 100%; height: 7px; background: rgba(255,255,255,0.2); border-radius: 4px; margin-top: 3px; overflow: hidden; }
+        #health-bar { width: 100%; height: 100%; background: #00ff88; transition: width 0.2s, background 0.2s; }
+
+        /* Mini-Map Radar */
+        #minimap-container { position: absolute; bottom: 95px; left: 15px; width: 125px; height: 125px; border-radius: 50%; background: rgba(5, 10, 20, 0.85); border: 3px solid #ff9900; overflow: hidden; z-index: 6; box-shadow: 0 0 15px rgba(0,0,0,0.8); }
+        #minimap { width: 100%; height: 100%; display: block; }
+
+        /* Mission & Prompts */
+        #mission-box { position: absolute; top: 12px; right: 12px; background: rgba(10, 15, 30, 0.85); border-right: 4px solid #00e5ff; padding: 9px 14px; border-radius: 6px; text-align: right; max-width: 260px; z-index: 5; }
+        #mission-title { font-size: 11px; color: #00e5ff; font-weight: bold; text-transform: uppercase; }
+        #mission-desc { font-size: 11px; margin-top: 3px; color: #eee; line-height: 1.35; }
+
+        /* Donate Prompt Button */
+        #donate-btn { position: absolute; top: 44%; left: 50%; transform: translate(-50%, -50%); background: linear-gradient(90deg, #ffd700, #ffaa00); color: #000; border: 2px solid #fff; padding: 12px 24px; border-radius: 50px; font-weight: 900; font-size: 15px; display: none; cursor: pointer; z-index: 8; box-shadow: 0 0 25px rgba(255, 200, 0, 0.9); animation: pulse 0.8s infinite alternate; }
+        @keyframes pulse { from { transform: translate(-50%, -50%) scale(1); } to { transform: translate(-50%, -50%) scale(1.08); } }
+
+        /* Toast Notification */
+        #toast { position: absolute; top: 88px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.9); border: 1px solid #ffd700; color: #ffd700; padding: 7px 16px; border-radius: 8px; font-weight: bold; font-size: 13px; opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: 8; text-align: center; }
+
+        /* Nitro Bar */
+        #nitro-container { position: absolute; top: 105px; right: 12px; width: 135px; text-align: right; z-index: 5; }
+        #nitro-bar-bg { width: 100%; height: 8px; background: rgba(255,255,255,0.15); border-radius: 4px; overflow: hidden; margin-top: 3px; }
+        #nitro-bar { width: 100%; height: 100%; background: linear-gradient(90deg, #ff6600, #ffcc00); }
+
+        /* Mobile Touch Controls */
+        #mobile-controls { position: absolute; bottom: 18px; left: 0; right: 0; display: flex; justify-content: space-between; padding: 0 18px; z-index: 6; pointer-events: none; }
+        .control-group { display: flex; gap: 10px; pointer-events: auto; }
+        .touch-btn { width: 56px; height: 56px; border-radius: 50%; background: rgba(255, 255, 255, 0.15); border: 2px solid rgba(255, 255, 255, 0.4); color: white; font-size: 19px; font-weight: bold; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+        .touch-btn:active { background: rgba(255, 153, 0, 0.6); transform: scale(0.95); }
+        #btn-nitro { border-color: #00e5ff; color: #00e5ff; font-size: 12px; }
+
+        /* Start & Yamraj Court Overlay */
+        .overlay-screen { position: absolute; inset: 0; background: radial-gradient(circle, rgba(15,20,40,0.94) 0%, rgba(5,5,15,0.99) 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 20; text-align: center; padding: 20px; }
+        .overlay-screen h1 { font-size: 36px; font-weight: 900; background: linear-gradient(45deg, #ff9900, #ff0055, #00e5ff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; text-transform: uppercase; margin-bottom: 10px; }
+        .overlay-screen p { font-size: 15px; color: #ccc; max-width: 540px; margin-bottom: 22px; line-height: 1.5; }
+        .btn-main { background: linear-gradient(90deg, #ff6600, #ff0055); border: none; padding: 14px 34px; font-size: 17px; font-weight: bold; color: white; border-radius: 50px; cursor: pointer; box-shadow: 0 0 25px rgba(255, 50, 100, 0.6); }
+
+        /* Yamraj Specific Styling */
+        #yamraj-screen { display: none; background: radial-gradient(circle, #2b0909 0%, #090202 100%); }
+        #yamraj-avatar { font-size: 64px; margin-bottom: 5px; }
+        .karma-card { background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 215, 0, 0.4); border-radius: 12px; padding: 16px 24px; margin-bottom: 18px; min-width: 290px; }
+        .karma-row { display: flex; justify-content: space-between; font-size: 18px; margin: 6px 0; font-weight: bold; }
+        #verdict-banner { font-size: 26px; font-weight: 900; padding: 10px 22px; border-radius: 10px; margin-bottom: 18px; text-transform: uppercase; letter-spacing: 1.5px; }
+        .swarg-style { background: linear-gradient(90deg, #ffd700, #fff8dc); color: #3d2b00; box-shadow: 0 0 35px #ffd700; }
+        .narak-style { background: linear-gradient(90deg, #ff1100, #660000); color: #fff; box-shadow: 0 0 35px #ff1100; }
+    </style>
+</head>
+<body>
+
+    <div id="hud">
+        <div class="stat-box" style="border-color: #00ff88;">
+            <div class="stat-label">Jeevan (Health)</div>
+            <div id="health-bar-bg"><div id="health-bar"></div></div>
+        </div>
+        <div class="stat-box">
+            <div class="stat-label">Dilli Cash</div>
+            <div class="stat-value" id="cash-val">₹2,000</div>
+        </div>
+        <div class="stat-box" style="border-color: #ffd700;">
+            <div class="stat-label">Punya (Good Karma)</div>
+            <div class="stat-value" id="punya-val">0</div>
+        </div>
+        <div class="stat-box" style="border-color: #ff3355;">
+            <div class="stat-label">Paap (Bad Karma)</div>
+            <div class="stat-value" id="paap-val">0</div>
+        </div>
+    </div>
+
+    <!-- LIVE RADAR MINIMAP -->
+    <div id="minimap-container">
+        <canvas id="minimap" width="125" height="125"></canvas>
+    </div>
+
+    <div id="mission-box">
+        <div id="mission-title">Dilli Bhaukal Rules</div>
+        <div id="mission-desc">
+            🟢 <b>Green Dot:</b> Hafta Cash (+₹3,000)<br>
+            🟡 <b>Yellow Dot (Bhikari):</b> Daan ₹1,000 (+20 Punya)<br>
+            🔴 <b>Red Dot:</b> Delhi Police | 🏛️ Explore India Gate & CP!
+        </div>
+    </div>
+
+    <div id="nitro-container">
+        <div class="stat-label">CNG TURBO NOS</div>
+        <div id="nitro-bar-bg"><div id="nitro-bar"></div></div>
+    </div>
+
+    <button id="donate-btn">🙏 DAAN ₹1,000 (+20 PUNYA) [E]</button>
+    <div id="toast">+20 Punya Mila!</div>
+
+    <!-- ON-SCREEN TOUCH CONTROLS -->
+    <div id="mobile-controls">
+        <div class="control-group">
+            <div class="touch-btn" id="btn-left">◀</div>
+            <div class="touch-btn" id="btn-right">▶</div>
+        </div>
+        <div class="control-group">
+            <div class="touch-btn" id="btn-nitro">NOS</div>
+            <div class="touch-btn" id="btn-brake">▼</div>
+            <div class="touch-btn" id="btn-gas">▲</div>
+        </div>
+    </div>
+
+    <!-- START SCREEN -->
+    <div id="start-screen" class="overlay-screen">
+        <h1>DELHI BHAUKAL 3D</h1>
+        <p>India Gate se Connaught Place tak apna CNG Turbo Auto bhagao! Hafta vasoolo, bhikariyon ko daan dekar Punya kamao, aur Delhi Police se bacho. Marne par Yamraj faisla karenge—Swarg ya Narak!</p>
+        <button id="start-btn" class="btn-main">START DILLI RIDE</button>
+    </div>
+
+    <!-- YAMRAJ COURT SCREEN -->
+    <div id="yamraj-screen" class="overlay-screen">
+        <div id="yamraj-avatar">🐃👑</div>
+        <h1 style="background: linear-gradient(45deg, #ffd700, #ff4500); -webkit-background-clip: text;">YAMRAJ KA DARBAR</h1>
+        <p id="yamraj-dialogue">Chitragupt ne tumhare karmon ka lekh-jokha nikal liya hai...</p>
+        
+        <div class="karma-card">
+            <div class="karma-row" style="color: #ffd700;"><span>✨ Kul Punya:</span> <span id="final-punya">0</span></div>
+            <div class="karma-row" style="color: #ff4455;"><span>🔥 Kul Paap:</span> <span id="final-paap">0</span></div>
+            <div class="karma-row" style="color: #00ff88; font-size: 15px; border-top: 1px solid #444; padding-top: 8px;"><span>💰 Bachaa Hua Cash:</span> <span id="final-cash">₹0</span></div>
+        </div>
+
+        <div id="verdict-banner" class="swarg-style">SWARG (HEAVEN)</div>
+        <button id="restart-btn" class="btn-main">PUNARJANAM (PLAY AGAIN)</button>
+    </div>
+
+    <!-- Three.js Full CDN -->
+    <script src="https://cloudflare.com"></script>
+
+    <script>
+        // --- GAME STATE ---
+        let gameActive = false;
+        let health = 100;
+        let cash = 2000;
+        let punya = 0;
+        let paap = 0;
+        let nitro = 100;
+        const keys = {};
+        let nearBeggar = null;
+        let lastDonateTime = 0;
+        const MAP_LIMIT = 460;
+
+        // --- SCENE & RENDERER ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x0a0d1a);
+        scene.fog = new THREE.FogExp2(0x0a0d1a, 0.0055);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 600);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        document.body.appendChild(renderer.domElement);
+
+        // --- LIGHTING ---
+        const ambientLight = new THREE.AmbientLight(0x3a486e, 1.5);
+        scene.add(ambientLight);
+
+        const moonLight = new THREE.DirectionalLight(0xffddaa, 0.9);
+        moonLight.position.set(100, 180, 100);
+        moonLight.castShadow = true;
+        scene.add(moonLight);
+
+        // --- MASSIVE DELHI GROUND & ROADS (1000x1000) ---
+        const ground = new THREE.Mesh(
+            new THREE.PlaneGeometry(1000, 1000),
+            new THREE.MeshStandardMaterial({ color: 0x131722, roughness: 0.85 })
+        );
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        const gridHelper = new THREE.GridHelper(1000, 50, 0xff9900, 0x22293d);
+        gridHelper.position.y = 0.05;
+        scene.add(gridHelper);
+
+        // Kartavya Path (Central Red-Sandstone Avenue)
+        const kartavyaPath = new THREE.Mesh(
+            new THREE.PlaneGeometry(28, 900),
+            new THREE.MeshStandardMaterial({ color: 0x3b1c1c, roughness: 0.7 })
+        );
+        kartavyaPath.rotation.x = -Math.PI / 2;
+        kartavyaPath.position.y = 0.08;
+        scene.add(kartavyaPath);
+
+        // --- DELHI LANDMARKS & BUILDINGS ---
+        const colliders = [];
+
+        // 1. INDIA GATE (At Center z = 60)
+        function buildIndiaGate() {
+            const igGroup = new THREE.Group();
+            const sandstoneMat = new THREE.MeshStandardMaterial({ color: 0xd99b52, roughness: 0.6 });
+            const darkTopMat = new THREE.MeshStandardMaterial({ color: 0x8c5319, roughness: 0.7 });
+
+            // Left & Right Pillars (Drive-through arch in middle!)
+            const leftPillar = new THREE.Mesh(new THREE.BoxGeometry(7, 24, 10), sandstoneMat);
+            leftPillar.position.set(-9, 12, 0);
+            igGroup.add(leftPillar);
+
+            const rightPillar = new THREE.Mesh(new THREE.BoxGeometry(7, 24, 10), sandstoneMat);
+            rightPillar.position.set(9, 12, 0);
+            igGroup.add(rightPillar);
+
+            // Top Arch Roof
+            const topBeam = new THREE.Mesh(new THREE.BoxGeometry(27, 7, 11), sandstoneMat);
+            topBeam.position.set(0, 25, 0);
+            igGroup.add(topBeam);
+
+            const crown = new THREE.Mesh(new THREE.BoxGeometry(22, 3, 9), darkTopMat);
+            crown.position.set(0, 30, 0);
+            igGroup.add(crown);
+
+            // Amar Jawan Jyoti Flame Glow
+            const flameLight = new THREE.PointLight(0xff6600, 3, 30);
+            flameLight.position.set(0, 4, 0);
+            igGroup.add(flameLight);
+
+            igGroup.position.set(0, 0, 65);
+            scene.add(igGroup);
+
+            // Add colliders only for the two side pillars so player can drive through the arch!
+            colliders.push({ x: -9, z: 65, w: 4.5, d: 6 });
+            colliders.push({ x: 9, z: 65, w: 4.5, d: 6 });
+        }
+        buildIndiaGate();
+
+        // 2. CONNAUGHT PLACE (CP) WHITE HERITAGE RING (At z = -120)
+        function buildConnaughtPlace() {
+            const cpMat = new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.4 });
+            const radius = 55;
+            const segments = 14;
+            for (let i = 0; i < segments; i++) {
+                const angle = (i / segments) * Math.PI * 2;
+                // Leave 4 wide road openings into CP
+                if (i % 3 === 0) continue;
+                const px = Math.cos(angle) * radius;
+                const pz = -120 + Math.sin(angle) * radius;
+
+                const block = new THREE.Mesh(new THREE.BoxGeometry(14, 11, 14), cpMat);
+                block.position.set(px, 5.5, pz);
+                block.rotation.y = -angle;
+                scene.add(block);
+
+                // Orange CP Market Signboard
+                const board = new THREE.Mesh(
+                    new THREE.BoxGeometry(14.4, 1.5, 14.4),
+                    new THREE.MeshBasicMaterial({ color: 0xff6600 })
+                );
+                board.position.set(px, 7.5, pz);
+                board.rotation.y = -angle;
+                scene.add(board);
+
+                colliders.push({ x: px, z: pz, w: 8, d: 8 });
+            }
+        }
+        buildConnaughtPlace();
+
+        // 3. DELHI METRO ELEVATED TRACK & MOVING TRAIN (Along x = 110)
+        let metroTrain;
+        function buildDelhiMetro() {
+            const pillarMat = new THREE.MeshStandardMaterial({ color: 0x555e70 });
+            for (let z = -440; z <= 440; z += 40) {
+                const pillar = new THREE.Mesh(new THREE.BoxGeometry(3, 16, 3), pillarMat);
+                pillar.position.set(110, 8, z);
+                scene.add(pillar);
+                colliders.push({ x: 110, z: z, w: 2.5, d: 2.5 });
+            }
+            const track = new THREE.Mesh(new THREE.BoxGeometry(6, 1.5, 920), pillarMat);
+            track.position.set(110, 16.5, 0);
+            scene.add(track);
+
+            // Metro Train (Silver & Blue)
+            metroTrain = new THREE.Group();
+            const coach = new THREE.Mesh(
+                new THREE.BoxGeometry(4.2, 3.6, 55),
+                new THREE.MeshStandardMaterial({ color: 0xe6eef8, metalness: 0.6, roughness: 0.2 })
+            );
+            coach.position.y = 19;
+            metroTrain.add(coach);
+
+            const blueStripe = new THREE.Mesh(
+                new THREE.BoxGeometry(4.4, 0.8, 55.2),
+                new THREE.MeshBasicMaterial({ color: 0x0088ff })
+            );
+            blueStripe.position.y = 18.8;
+            metroTrain.add(blueStripe);
+
+            metroTrain.position.x = 110;
+            scene.add(metroTrain);
+        }
+        buildDelhiMetro();
+
+        // 4. DELHI BUILDINGS, DHABAS & SHOPS
+        const desiSignColors = [0xff6600, 0x00e5ff, 0xff0055, 0xffd700, 0x00ff88];
+        function createDelhiCity() {
+            const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+            for (let x = -420; x <= 420; x += 45) {
+                for (let z = -420; z <= 420; z += 45) {
+                    // Keep Kartavya Path, India Gate, CP, and Metro line clear
+                    if (Math.abs(x) < 40) continue;
+                    if (Math.abs(x - 110) < 22) continue;
+                    if (Math.hypot(x, z + 120) < 75) continue;
+
+                    const width = 18 + Math.random() * 10;
+                    const depth = 18 + Math.random() * 10;
+                    const height = 12 + Math.random() * 48;
+
+                    const building = new THREE.Mesh(
+                        boxGeo,
+                        new THREE.MeshStandardMaterial({ color: 0x1a2030, roughness: 0.45, metalness: 0.25 })
+                    );
+                    building.position.set(x, height / 2, z);
+                    building.scale.set(width, height, depth);
+                    building.castShadow = true;
+                    scene.add(building);
+
+                    // Glowing Dhaba / Market Neon Board
+                    const sign = new THREE.Mesh(
+                        new THREE.BoxGeometry(width + 0.6, 1.4, depth + 0.6),
+                        new THREE.MeshBasicMaterial({ color: desiSignColors[Math.floor(Math.random() * desiSignColors.length)] })
+                    );
+                    sign.position.set(x, 4.5 + Math.random() * 5, z);
+                    scene.add(sign);
+
+                    colliders.push({ x, z, w: width / 2 + 1.5, d: depth / 2 + 1.5 });
+                }
+            }
+        }
+        createDelhiCity();
+
+        // --- PLAYER VEHICLE (DELHI CNG AUTO-RICKSHAW: GREEN & YELLOW) ---
+        const playerGroup = new THREE.Group();
+        const body = new THREE.Mesh(
+            new THREE.BoxGeometry(2.2, 1.2, 3.6),
+            new THREE.MeshStandardMaterial({ color: 0x00a859, metalness: 0.4, roughness: 0.3 }) // Delhi CNG Green
+        );
+        body.position.y = 0.9;
+        playerGroup.add(body);
+
+        const cabin = new THREE.Mesh(
+            new THREE.BoxGeometry(2.1, 1.3, 2.4),
+            new THREE.MeshStandardMaterial({ color: 0xffcc00, roughness: 0.5 }) // Delhi Yellow Hood
+        );
+        cabin.position.set(0, 2.0, -0.4);
+        playerGroup.add(cabin);
+
+        const underLight = new THREE.PointLight(0x00ff88, 2, 10);
+        underLight.position.set(0, 0.5, 0);
+        playerGroup.add(underLight);
+
+        const headLight = new THREE.SpotLight(0xffffff, 2.5, 50, Math.PI / 5, 0.4);
+        headLight.position.set(0, 1.2, 1.8);
+        headLight.target.position.set(0, 0.5, 15);
+        playerGroup.add(headLight);
+        playerGroup.add(headLight.target);
+        scene.add(playerGroup);
+
+        // --- HAFTA CASH TARGET (GREEN) ---
+        const targetGroup = new THREE.Group();
+        const targetRing = new THREE.Mesh(
+            new THREE.CylinderGeometry(4.0, 4.0, 0.2, 32),
+            new THREE.MeshBasicMaterial({ color: 0x00ff88, transparent: true, opacity: 0.7 })
+        );
+        targetGroup.add(targetRing);
+
+        const beam = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.8, 0.8, 55, 16),
+            new THREE.MeshBasicMaterial({ color: 0x00ff88, transparent: true, opacity: 0.25 })
+        );
+        beam.position.y = 27.5;
+        targetGroup.add(beam);
+        scene.add(targetGroup);
+
+        function getValidPosition() {
+            let tx, tz, valid;
+            do {
+                valid = true;
+                tx = (Math.random() - 0.5) * 800;
+                tz = (Math.random() - 0.5) * 800;
+                for (let b of colliders) {
+                    if (Math.abs(tx - b.x) < b.w + 7 && Math.abs(tz - b.z) < b.d + 7) {
+                        valid = false;
+                        break;
+                    }
+                }
+            } while (!valid);
+            return { x: tx, z: tz };
+        }
+
+        function spawnTarget() {
+            const pos = getValidPosition();
+            targetGroup.position.set(pos.x, 0.1, pos.z);
+        }
+        spawnTarget();
+
+        // --- 12 BHIKARI (BEGGARS FOR PUNYA) ---
+        const beggars = [];
+        function spawnBeggars(count) {
+            for (let i = 0; i < count; i++) {
+                const bGroup = new THREE.Group();
+                const torso = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.4, 0.5, 1.4, 12),
+                    new THREE.MeshStandardMaterial({ color: 0x8b5a2b })
+                );
+                torso.position.y = 0.7;
+                bGroup.add(torso);
+
+                const head = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.35, 12, 12),
+                    new THREE.MeshStandardMaterial({ color: 0xd2996c })
+                );
+                head.position.y = 1.65;
+                bGroup.add(head);
+
+                const zone = new THREE.Mesh(
+                    new THREE.RingGeometry(3.0, 3.6, 32),
+                    new THREE.MeshBasicMaterial({ color: 0xffd700, side: THREE.DoubleSide })
+                );
+                zone.rotation.x = -Math.PI / 2;
+                zone.position.y = 0.08;
+                bGroup.add(zone);
+
+                const pos = getValidPosition();
+                bGroup.position.set(pos.x, 0, pos.z);
+                scene.add(bGroup);
+                beggars.push(bGroup);
+            }
+        }
+        spawnBeggars(12);
+
+        // --- 45 WALKING DELHI NPCs ---
+        const pedestrians = [];
+        const shirtColors = [0x3399ff, 0xff5577, 0x33cc66, 0xeeeeee, 0xaa66ff, 0xffaa00];
+        function spawnPedestrians(count) {
+            for (let i = 0; i < count; i++) {
+                const pGroup = new THREE.Group();
+                const shirt = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.35, 0.4, 1.3, 10),
+                    new THREE.MeshStandardMaterial({ color: shirtColors[i % shirtColors.length] })
+                );
+                shirt.position.y = 0.75;
+                pGroup.add(shirt);
+
+                const head = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.3, 10, 10),
+                    new THREE.MeshStandardMaterial({ color: 0xe0ac69 })
+                );
+                head.position.y = 1.65;
+                pGroup.add(head);
+
+                const pos = getValidPosition();
+                pGroup.position.set(pos.x, 0, pos.z);
+                scene.add(pGroup);
+                pedestrians.push({
+                    mesh: pGroup,
+                    angle: Math.random() * Math.PI * 2,
+                    speed: 0.06 + Math.random() * 0.05,
+                    turnTimer: Math.random() * 100
+                });
+            }
+        }
+        spawnPedestrians(45);
+
+        // --- 24 CIVILIAN TRAFFIC CARS ---
+        const trafficCars = [];
+        const carColors = [0xd92626, 0x2673d9, 0x26d973, 0xeeeeee, 0x9933ff, 0xff8800];
+        const roadLanes = [-360, -270, -180, -90, 0, 90, 180, 270, 360];
+
+        function spawnTraffic(count) {
+            for (let i = 0; i < count; i++) {
+                const cGroup = new THREE.Group();
+                const carBody = new THREE.Mesh(
+                    new THREE.BoxGeometry(2.3, 1.1, 4.2),
+                    new THREE.MeshStandardMaterial({ color: carColors[i % carColors.length], metalness: 0.5, roughness: 0.3 })
+                );
+                carBody.position.y = 0.75;
+                cGroup.add(carBody);
+
+                const carTop = new THREE.Mesh(
+                    new THREE.BoxGeometry(1.9, 0.8, 2.2),
+                    new THREE.MeshStandardMaterial({ color: 0x111111 })
+                );
+                carTop.position.set(0, 1.6, -0.2);
+                cGroup.add(carTop);
+
+                const axis = i % 2 === 0 ? 'x' : 'z';
+                const lane = roadLanes[Math.floor(Math.random() * roadLanes.length)];
+                const dir = Math.random() > 0.5 ? 1 : -1;
+
+                if (axis === 'x') {
+                    cGroup.position.set((Math.random() - 0.5) * 800, 0, lane + (dir * 4));
+                    cGroup.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+                } else {
+                    cGroup.position.set(lane + (dir * 4), 0, (Math.random() - 0.5) * 800);
+                    cGroup.rotation.y = dir > 0 ? 0 : Math.PI;
+                }
+
+                scene.add(cGroup);
+                trafficCars.push({ mesh: cGroup, axis, dir, speed: 0.38 + Math.random() * 0.25 });
+            }
+        }
+        spawnTraffic(24);
+
+        // --- DELHI POLICE CARS ---
+        const policeCars = [];
+        function spawnPolice() {
+            const pGroup = new THREE.Group();
+            const pBody = new THREE.Mesh(
+                new THREE.BoxGeometry(2.4, 1.2, 4.2),
+                new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.5 })
+            );
+            pBody.position.y = 0.8;
+            pGroup.add(pBody);
+
+            const sirenRed = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.3, 0.4), new THREE.MeshBasicMaterial({ color: 0xff0000 }));
+            sirenRed.position.set(-0.5, 1.55, 0);
+            pGroup.add(sirenRed);
+
+            const sirenBlue = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.3, 0.4), new THREE.MeshBasicMaterial({ color: 0x0066ff }));
+            sirenBlue.position.set(0.5, 1.55, 0);
+            pGroup.add(sirenBlue);
+
+            const angle = Math.random() * Math.PI * 2;
+            pGroup.position.set(
+                playerGroup.position.x + Math.cos(angle) * 80,
+                0,
+                playerGroup.position.z + Math.sin(angle) * 80
+            );
+            scene.add(pGroup);
+            policeCars.push({ mesh: pGroup, speed: 0.52 + Math.random() * 0.14, sirenRed, sirenBlue });
+        }
+
+        // --- MINIMAP RADAR RENDERER ---
+        const miniCanvas = document.getElementById('minimap');
+        const miniCtx = miniCanvas.getContext('2d');
+
+        function drawMinimap() {
+            const size = 125;
+            const center = size / 2;
+            const scale = 0.22; // Zoom level
+
+            miniCtx.clearRect(0, 0, size, size);
+
+            // Radar Grid
+            miniCtx.strokeStyle = 'rgba(255, 153, 0, 0.2)';
+            miniCtx.lineWidth = 1;
+            miniCtx.beginPath();
+            miniCtx.arc(center, center, 30, 0, Math.PI * 2);
+            miniCtx.arc(center, center, 55, 0, Math.PI * 2);
+            miniCtx.stroke();
+
+            function toRadar(worldX, worldZ) {
+                const dx = worldX - playerGroup.position.x;
+                const dz = worldZ - playerGroup.position.z;
+                // Rotate relative to player heading
+                const cos = Math.cos(playerGroup.rotation.y);
+                const sin = Math.sin(playerGroup.rotation.y);
+                const rx = (dx * cos - dz * sin) * scale;
+                const rz = (dx * sin + dz * cos) * scale;
+                return { x: center - rx, y: center - rz };
+            }
+
+            // Draw Beggars (Yellow Dots)
+            miniCtx.fillStyle = '#ffd700';
+            beggars.forEach(b => {
+                const pos = toRadar(b.position.x, b.position.z);
+                if (Math.hypot(pos.x - center, pos.y - center) < 58) {
+                    miniCtx.beginPath();
+                    miniCtx.arc(pos.x, pos.y, 2.5, 0, Math.PI * 2);
+                    miniCtx.fill();
+                }
+            });
+
+            // Draw Police (Red Dots)
+            miniCtx.fillStyle = '#ff2244';
+            policeCars.forEach(p => {
+                const pos = toRadar(p.mesh.position.x, p.mesh.position.z);
+                if (Math.hypot(pos.x - center, pos.y - center) < 58) {
+                    miniCtx.beginPath();
+                    miniCtx.arc(pos.x, pos.y, 3.2, 0, Math.PI * 2);
+                    miniCtx.fill();
+                }
+            });
+
+            // Draw Hafta Target (Big Green Dot, clamped to radar edge)
+            const tPos = toRadar(targetGroup.position.x, targetGroup.position.z);
+            const dist = Math.hypot(tPos.x - center, tPos.y - center);
+            if (dist > 56) {
+                const angle = Math.atan2(tPos.y - center, tPos.x - center);
+                tPos.x = center + Math.cos(angle) * 56;
+                tPos.y = center + Math.sin(angle) * 56;
+            }
+            miniCtx.fillStyle = '#00ff88';
+            miniCtx.beginPath();
+            miniCtx.arc(tPos.x, tPos.y, 4.5, 0, Math.PI * 2);
+            miniCtx.fill();
+
+            // Draw Player Arrow at Center
+            miniCtx.fillStyle = '#ffffff';
+            miniCtx.beginPath();
+            miniCtx.moveTo(center, center - 5);
+            miniCtx.lineTo(center - 4, center + 4);
+            miniCtx.lineTo(center + 4, center + 4);
+            miniCtx.closePath();
+            miniCtx.fill();
+        }
+
+        // --- UI & CHARITY LOGIC ---
+        function showToast(msg, color = '#ffd700') {
+            const toast = document.getElementById('toast');
+            toast.innerText = msg;
+            toast.style.color = color;
+            toast.style.borderColor = color;
+            toast.style.opacity = 1;
+            setTimeout(() => { toast.style.opacity = 0; }, 2000);
+        }
+
+        function donateToBeggar() {
+            if (!gameActive || !nearBeggar) return;
+            const now = Date.now();
+            if (now - lastDonateTime > 600) {
+                if (cash >= 1000) {
+                    cash -= 1000;
+                    punya += 20;
+                    lastDonateTime = now;
+                    showToast("🙏 Bhikari ko ₹1,000 diye! (+20 Punya)", "#ffd700");
+                    const pos = getValidPosition();
+                    nearBeggar.position.set(pos.x, 0, pos.z);
+                    updateHUD();
+                } else {
+                    showToast("❌ Daan ke liye ₹1,000 chahiye!", "#ff4455");
+                }
+            }
+        }
+
+        document.getElementById('donate-btn').addEventListener('click', donateToBeggar);
+
+        function updateHUD() {
+            document.getElementById('cash-val').innerText = '₹' + cash.toLocaleString('en-IN');
+            document.getElementById('punya-val').innerText = punya;
+            document.getElementById('paap-val').innerText = paap;
+            document.getElementById('nitro-bar').style.width = nitro + '%';
+
+            const hBar = document.getElementById('health-bar');
+            hBar.style.width = Math.max(0, health) + '%';
+            hBar.style.background = health > 50 ? '#00ff88' : (health > 25 ? '#ffaa00' : '#ff2244');
+        }
+
+        function triggerYamrajCourt() {
+            gameActive = false;
+            document.getElementById('donate-btn').style.display = 'none';
+            document.getElementById('yamraj-screen').style.display = 'flex';
+
+            document.getElementById('final-punya').innerText = punya;
+            document.getElementById('final-paap').innerText = paap;
+            document.getElementById('final-cash').innerText = '₹' + cash.toLocaleString('en-IN');
+
+            const verdict = document.getElementById('verdict-banner');
+            const dialogue = document.getElementById('yamraj-dialogue');
+
+            if (punya > paap) {
+                verdict.innerText = "✨ SWARG (HEAVEN) ✨";
+                verdict.className = "swarg-style";
+                dialogue.innerText = "Yamraj: 'Tumne Dilli ki sadkon par gareebon ki madad ki. Tumhe Swarg lok bheja jata hai!'";
+            } else if (paap > punya) {
+                verdict.innerText = "🔥 NARAK (HELL) 🔥";
+                verdict.className = "narak-style";
+                dialogue.innerText = "Yamraj: 'Tumhare paap ka ghada bhar chuka hai! Khaulते tel ki kadhai tumhara intezar kar rahi hai!'";
+            } else {
+                verdict.innerText = "⚖️ MRITYULOK (REBIRTH) ⚖️";
+                verdict.className = "swarg-style";
+                dialogue.innerText = "Yamraj: 'Tumhare Paap aur Punya barabar hain. Tumhe wapas Dilli bheja jata hai!'";
+            }
+        }
+
+        function resetGame() {
+            health = 100;
+            cash = 2000;
+            punya = 0;
+            paap = 0;
+            nitro = 100;
+            speed = 0;
+            playerGroup.position.set(0, 0, 0);
+            playerGroup.rotation.y = 0;
+
+            policeCars.forEach(p => scene.remove(p.mesh));
+            policeCars.length = 0;
+
+            document.getElementById('yamraj-screen').style.display = 'none';
+            updateHUD();
+            gameActive = true;
+        }
+
+        // --- KEYBOARD & TOUCH INPUTS ---
+        let speed = 0;
+        window.addEventListener('keydown', e => {
+            keys[e.code] = true;
+            if (e.code === 'KeyE') donateToBeggar();
+        });
+        window.addEventListener('keyup', e => keys[e.code] = false);
+
+        function bindTouch(id, keyCode) {
+            const el = document.getElementById(id);
+            el.addEventListener('touchstart', e => { e.preventDefault(); keys[keyCode] = true; });
+            el.addEventListener('touchend', e => { e.preventDefault(); keys[keyCode] = false; });
+        }
+        bindTouch('btn-left', 'KeyA');
+        bindTouch('btn-right', 'KeyD');
+        bindTouch('btn-gas', 'KeyW');
+        bindTouch('btn-brake', 'KeyS');
+        bindTouch('btn-nitro', 'ShiftLeft');
+
+        document.getElementById('start-btn').addEventListener('click', () => {
+            document.getElementById('start-screen').style.display = 'none';
+            gameActive = true;
+            updateHUD();
+        });
+
+        document.getElementById('restart-btn').addEventListener('click', resetGame);
+
+        // --- MAIN LOOP ---
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const time = clock.getElapsedTime();
+
+            targetRing.scale.setScalar(1 + Math.sin(time * 5) * 0.15);
+
+            // Move Delhi Metro Train
+            if (metroTrain) {
+                metroTrain.position.z += 0.9;
+                if (metroTrain.position.z > 480) metroTrain.position.z = -480;
+            }
+
+            if (gameActive) {
+                const isNitro = (keys['ShiftLeft'] || keys['ShiftRight']) && nitro > 2 && (keys['KeyW'] || keys['ArrowUp']);
+                const topSpeed = isNitro ? 1.65 : 1.0;
+
+                if (isNitro) {
+                    nitro = Math.max(0, nitro - 0.55);
+                    underLight.color.setHex(0x00e5ff);
+                } else {
+                    nitro = Math.min(100, nitro + 0.18);
+                    underLight.color.setHex(0x00ff88);
+                }
+
+                if (keys['KeyW'] || keys['ArrowUp']) speed = Math.min(topSpeed, speed + 0.032);
+                else if (keys['KeyS'] || keys['ArrowDown']) speed = Math.max(-0.5, speed - 0.045);
+                else speed *= 0.96;
+
+                const turnRate = keys['Space'] ? 0.055 : 0.038;
+                if (Math.abs(speed) > 0.02) {
+                    const dir = speed > 0 ? 1 : -1;
+                    if (keys['KeyA'] || keys['ArrowLeft']) playerGroup.rotation.y += turnRate * dir;
+                    if (keys['KeyD'] || keys['ArrowRight']) playerGroup.rotation.y -= turnRate * dir;
+                }
+
+                const prevX = playerGroup.position.x;
+                const prevZ = playerGroup.position.z;
+                playerGroup.position.x += Math.sin(playerGroup.rotation.y) * speed;
+                playerGroup.position.z += Math.cos(playerGroup.rotation.y) * speed;
+
+                // Building & Monument Collision
+                for (let b of colliders) {
+                    if (Math.abs(playerGroup.position.x - b.x) < b.w && Math.abs(playerGroup.position.z - b.z) < b.d) {
+                        playerGroup.position.x = prevX;
+                        playerGroup.position.z = prevZ;
+                        if (Math.abs(speed) > 0.4) {
+                            health -= 12;
+                            showToast("💥 Zor ki Takkar! (-12 Health)", "#ff4455");
+                        }
+                        speed *= -0.4;
+                        break;
+                    }
+                }
+
+                playerGroup.position.x = Math.max(-MAP_LIMIT, Math.min(MAP_LIMIT, playerGroup.position.x));
+                playerGroup.position.z = Math.max(-MAP_LIMIT, Math.min(MAP_LIMIT, playerGroup.position.z));
+
+                // Collect Hafta Cash
+                if (playerGroup.position.distanceTo(targetGroup.position) < 6.0) {
+                    cash += 3000;
+                    paap += 5;
+                    showToast("💰 +₹3,000 Hafta Vasooli (+5 Paap)", "#00ff88");
+                    spawnTarget();
+                    if (policeCars.length < 5) spawnPolice();
+                }
+
+                // Beggars Proximity
+                nearBeggar = null;
+                for (let b of beggars) {
+                    const dist = playerGroup.position.distanceTo(b.position);
+                    if (dist < 2.2 && Math.abs(speed) > 0.35) {
+                        paap += 30;
+                        showToast("😈 Bhikari ko takkar maari! (+30 PAAP)", "#ff2244");
+                        const pos = getValidPosition();
+                        b.position.set(pos.x, 0, pos.z);
+                    } else if (dist < 6.5) {
+                        nearBeggar = b;
+                    }
+                }
+                document.getElementById('donate-btn').style.display = nearBeggar ? 'block' : 'none';
+
+                // Walking Delhi NPCs Update & Hit Check
+                pedestrians.forEach(p => {
+                    p.turnTimer--;
+                    if (p.turnTimer <= 0) {
+                        p.angle += (Math.random() - 0.5) * 2;
+                        p.turnTimer = 80 + Math.random() * 120;
+                    }
+                    p.mesh.position.x += Math.sin(p.angle) * p.speed;
+                    p.mesh.position.z += Math.cos(p.angle) * p.speed;
+                    p.mesh.rotation.y = p.angle;
+
+                    if (Math.abs(p.mesh.position.x) > MAP_LIMIT - 10 || Math.abs(p.mesh.position.z) > MAP_LIMIT - 10) {
+                        p.angle += Math.PI;
+                    }
+
+                    if (p.mesh.position.distanceTo(playerGroup.position) < 2.2 && Math.abs(speed) > 0.25) {
+                        paap += 15;
+                        showToast("😱 Dilliwale ko takkar maari! (+15 Paap)", "#ff3355");
+                        const pos = getValidPosition();
+                        p.mesh.position.set(pos.x, 0, pos.z);
+                        if (policeCars.length < 5) spawnPolice();
+                    }
+                });
+
+                // Civilian Traffic Update & Crash Check
+                trafficCars.forEach(c => {
+                    if (c.axis === 'x') {
+                        c.mesh.position.x += c.dir * c.speed;
+                        if (c.mesh.position.x > MAP_LIMIT) c.mesh.position.x = -MAP_LIMIT;
+                        if (c.mesh.position.x < -MAP_LIMIT) c.mesh.position.x = MAP_LIMIT;
+                    } else {
+                        c.mesh.position.z += c.dir * c.speed;
+                        if (c.mesh.position.z > MAP_LIMIT) c.mesh.position.z = -MAP_LIMIT;
+                        if (c.mesh.position.z < -MAP_LIMIT) c.mesh.position.z = MAP_LIMIT;
+                    }
+
+                    if (c.mesh.position.distanceTo(playerGroup.position) < 3.2) {
+                        health -= 15;
+                        paap += 8;
+                        speed *= -0.5;
+                        showToast("🚗 Traffic se bhidant! (-15 Health, +8 Paap)", "#ff4455");
+                    }
+                });
+
+                // Delhi Police AI & Collision
+                policeCars.forEach(p => {
+                    const dx = playerGroup.position.x - p.mesh.position.x;
+                    const dz = playerGroup.position.z - p.mesh.position.z;
+                    const angle = Math.atan2(dx, dz);
+                    p.mesh.rotation.y = angle;
+                    p.mesh.position.x += Math.sin(angle) * p.speed;
+                    p.mesh.position.z += Math.cos(angle) * p.speed;
+
+                    const flash = Math.sin(time * 15) > 0;
+                    p.sirenRed.visible = flash;
+                    p.sirenBlue.visible = !flash;
+
+                    if (p.mesh.position.distanceTo(playerGroup.position) < 3.4) {
+                        health -= 18;
+                        paap += 10;
+                        showToast("🚓 Delhi Police ne thoka! (-18 Health, +10 Paap)", "#ff2244");
+                        p.mesh.position.x += (Math.random() - 0.5) * 100;
+                        p.mesh.position.z += (Math.random() - 0.5) * 100;
+                    }
+                });
+
+                updateHUD();
+                drawMinimap();
+
+                if (health <= 0) {
+                    triggerYamrajCourt();
+                }
+            }
+
+            // Smooth Follow Camera
+            const camOffset = new THREE.Vector3(0, 7.5, -14);
+            camOffset.applyMatrix4(playerGroup.matrixWorld);
+            camera.position.lerp(camOffset, 0.12);
+            camera.lookAt(playerGroup.position.x, playerGroup.position.y + 1.5, playerGroup.position.z);
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate();
+    </script>
+</body>
+</html>
